@@ -1,0 +1,10 @@
+{
+  "name": "Strength Lab — Strength Training Tracker",
+  "short_name": "Strength Lab",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0f14",
+  "theme_color": "#10b981",
+  "orientation": "portrait-primary",
+  "icons": []
+}

@@ -1,0 +1,17 @@
+# Environment & secrets (NEVER commit these)
+.env
+.env.*
+!.env.example
+
+# Local SQLite database
+data/
+*.db
+*.db-journal
+*.sqlite3
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.DS_Store
