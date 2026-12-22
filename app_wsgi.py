@@ -2,6 +2,7 @@ import http.cookies
 import json
 import mimetypes
 import os
+import sys
 import time
 import urllib.parse
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -250,6 +251,8 @@ def application(environ: Dict[str, Any], start_response: Callable) -> List[bytes
             try:
                 auth_data = supabase_store.auth_login(email, password)
             except supabase_store.SupabaseError as e:
+                sys.stderr.write(f"[auth_login_error] status={e.status} detail={e}\n")
+                sys.stderr.flush()
                 _record_login_failure(ip)
                 return _respond_json(start_response, {"error": "Invalid email or password"}, "401 Unauthorized", is_https)
 

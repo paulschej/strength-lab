@@ -35,7 +35,8 @@ def _http_json(
     body: Optional[Any] = None,
 ) -> Any:
     data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(full_url, data=data, headers=headers, method=method)
+    req_headers = {"Accept": "application/json", "User-Agent": "StrengthLab/1.0", **headers}
+    req = urllib.request.Request(full_url, data=data, headers=req_headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
             raw = resp.read().decode("utf-8")
