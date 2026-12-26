@@ -32,6 +32,10 @@ export const api = {
     const qs = q.toString();
     return req(`/api/dashboard${qs ? "?" + qs : ""}`);
   },
+  getRecommendation: (focus = "auto", count = 5) => {
+    const q = new URLSearchParams({ focus, count: String(count) });
+    return req(`/api/recommend?${q.toString()}`);
+  },
   getExerciseProgression: (id) => req(`/api/exercises/${encodeURIComponent(id)}/progression`),
   getLastExerciseSets: (id, excludeSession) => {
     const qs = excludeSession ? `?exclude_session=${encodeURIComponent(excludeSession)}` : "";

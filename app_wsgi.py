@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import db
 import migrate_excel
+import recommender
 import supabase_store
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -308,6 +309,12 @@ def application(environ: Dict[str, Any], start_response: Callable) -> List[bytes
                 start = qs.get("start", [None])[0] or None
                 end = qs.get("end", [None])[0] or None
                 return _respond_json(start_response, store.get_dashboard(start_date=start, end_date=end), "200 OK", is_https, extra_cookies)
+            if path == "/api/recommend":
+                focus = qs.get("focus", ["auto"])[0] or "auto"
+                count = int(qs.get("count", ["5"])[0] or "5")
+                ref_date = qs.get("date", [None])[0] or None
+                rec = recommender.generate_recommendation(store, focus=focus, count=count, reference_date=ref_date)
+                return _respond_json(start_response, rec, "200 OK", is_https, extra_cookies)
             if path == "/api/sessions":
                 return _respond_json(start_response, store.get_sessions_list(), "200 OK", is_https, extra_cookies)
             if path.startswith("/api/sessions/"):

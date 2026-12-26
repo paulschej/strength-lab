@@ -1066,6 +1066,109 @@ table.data-table tbody tr.clickable:hover { background: var(--surface-hover); }
   font-size: 13.5px;
 }
 
+.mobile-field-label {
+  display: none;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+  text-align: center;
+}
+
+.mobile-set-prefix {
+  display: none;
+}
+
+.set-field-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Exercise Visual Thumbnails */
+.ex-thumb-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--text);
+}
+
+.ex-thumb-box.sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+}
+
+.ex-thumb-box.lg {
+  width: 112px;
+  height: 112px;
+  border-radius: 16px;
+}
+
+.ex-thumb-svg {
+  display: block;
+}
+
+.picker-item-wrap {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.picker-item-wrap .picker-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.picker-info-btn {
+  width: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.picker-info-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* Coach Modal */
+.coach-banner {
+  background: linear-gradient(135deg, var(--emerald-soft), var(--primary-soft));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.coach-ex-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.coach-impact-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
 .weight-cell {
   display: flex;
   gap: 4px;
@@ -1377,20 +1480,82 @@ table.data-table tbody tr.clickable:hover { background: var(--surface-hover); }
 
   .muscle-row { grid-template-columns: 115px 1fr 44px 76px; gap: 7px; }
 
-  .set-grid-head { display: none; }
-  .set-row {
-    grid-template-columns: 28px 38px 1fr 1fr 1fr;
-    gap: 6px;
-    padding: 10px 6px;
-    border-bottom: 1px solid var(--border);
+  /* Prevent iOS Safari auto-zoom on input focus */
+  input, select, textarea {
+    font-size: 16px;
   }
+
+  .set-grid-head { display: none; }
+  .mobile-field-label { display: block; }
+  .mobile-set-prefix { display: inline; }
+
+  .set-row {
+    display: grid;
+    grid-template-columns: 1.45fr 0.85fr 0.85fr 0.85fr;
+    gap: 8px 6px;
+    padding: 10px;
+    margin-bottom: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    align-items: end;
+  }
+
+  .set-row:hover {
+    background: var(--surface-2);
+  }
+
+  .set-col-num {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .set-col-warmup {
+    grid-column: 2 / 3;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  .set-actions {
+    grid-column: 3 / 5;
+    grid-row: 1;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .set-col-weight { grid-column: 1 / 2; grid-row: 2; }
+  .set-col-reps { grid-column: 2 / 3; grid-row: 2; }
+  .set-col-rir { grid-column: 3 / 4; grid-row: 2; }
+  .set-col-rest { grid-column: 4 / 5; grid-row: 2; }
+
+  .set-input {
+    background: var(--surface);
+    padding: 9px 4px;
+    font-size: 16px;
+    min-height: 40px;
+  }
+
+  .unit-btn {
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
   .set-metrics-inline {
     grid-column: 1 / -1;
-    padding-left: 34px;
+    grid-row: 3;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
-  .set-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
+
+  .ex-thumb-box { width: 46px; height: 46px; }
   .toast { bottom: 76px; right: 12px; left: 12px; text-align: center; }
 }

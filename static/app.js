@@ -2,6 +2,7 @@ import { api, setUnauthorizedHandler } from "./api.js";
 import { renderBodyHeatmap } from "./bodymap.js";
 import { renderBarChart, renderLineChart, renderStackedKcalChart } from "./charts.js";
 import { formatFriendlyDate, openCalendarModal } from "./datepicker.js";
+import { getExerciseMeta, renderExerciseSVG } from "./exercise_visuals.js";
 
 const KG_TO_LB = 2.20462262;
 
@@ -249,6 +250,7 @@ async function renderDashboard(container) {
             .map(([k, lbl]) => `<button class="pill ${state.periodPreset === k ? "active" : ""}" data-preset="${k}">${lbl}</button>`)
             .join("")}
         </div>
+        <button class="btn btn-primary" id="btnOpenCoachDash">✨ Today's Coach</button>
         <button class="btn btn-emerald" id="quickStartWorkout">+ Log Workout</button>
       </div>
     </div>
@@ -524,6 +526,7 @@ async function renderDashboard(container) {
     renderDashboard(container);
   });
 
+  $("#btnOpenCoachDash", container)?.addEventListener("click", () => openCoachModal());
   $("#quickStartWorkout", container)?.addEventListener("click", () => setView("train"));
 
   renderStackedKcalChart($("#kcalChart", container), session_series);
@@ -641,6 +644,7 @@ async function renderTrain(container) {
             .map((s) => `<option value="${esc(s.id)}" ${s.id === sess.id ? "selected" : ""}>${esc(formatFriendlyDate(s.date))} · ${esc(s.title || s.id)}</option>`)
             .join("")}
         </select>
+        <button class="btn btn-primary" id="btnOpenCoachTrain">✨ Today's Coach</button>
         <button class="btn btn-emerald" id="btnNewSession">+ New Session</button>
       </div>
     </div>
@@ -724,12 +728,15 @@ async function renderTrain(container) {
                 return `
           <div class="exercise-card" data-ex-card="${esc(g.exercise_id)}">
             <div class="exercise-card-head">
-              <div>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <strong style="font-size:15.5px">${esc(g.exercise_name)}</strong>
-                  <span class="badge ${g.type === "Compound" ? "badge-info" : "badge-indigo"}">${esc(g.type)}</span>
+              <div style="display:flex;gap:10px;align-items:center;min-width:0">
+                <div class="ex-thumb-box sm">${ex ? renderExerciseSVG(ex, 34) : ""}</div>
+                <div style="min-width:0">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <strong style="font-size:15.5px">${esc(g.exercise_name)}</strong>
+                    <span class="badge ${g.type === "Compound" ? "badge-info" : "badge-indigo"}">${esc(g.type)}</span>
+                  </div>
+                  ${musclesTxt ? `<div class="card-sub" style="margin-top:3px">${esc(musclesTxt)}</div>` : ""}
                 </div>
-                ${musclesTxt ? `<div class="card-sub" style="margin-top:3px">${esc(musclesTxt)}</div>` : ""}
               </div>
               <button class="btn btn-emerald btn-sm" data-add-set="${esc(g.exercise_id)}">+ Set</button>
             </div>
@@ -750,20 +757,31 @@ async function renderTrain(container) {
                 const displayWeight = unit === "lb" ? Math.round(s.weight_kg * KG_TO_LB * 10) / 10 : s.weight_kg;
                 return `
                 <div class="set-row ${s.is_warmup ? "is-warmup" : ""}" data-set-id="${s.id}">
-                  <div class="num" style="font-weight:700;text-align:center">${s.set_num}</div>
-                  <div>
+                  <div class="set-col-num num" style="font-weight:700;text-align:center"><span class="mobile-set-prefix">Set </span>${s.set_num}</div>
+                  <div class="set-col-warmup">
                     <button class="warmup-btn ${s.is_warmup ? "active" : ""}" data-toggle-warmup="${s.id}" title="Toggle Warmup (W) / Working (T)">${s.is_warmup ? "W" : "T"}</button>
                   </div>
-                  <div class="weight-cell">
-                    <input class="set-input" type="number" step="0.5" data-field="weight" value="${displayWeight}" aria-label="Weight" />
-                    <button class="unit-btn" data-toggle-unit="${s.id}" title="Toggle kg / lb">${unit}</button>
+                  <div class="set-col-weight set-field-wrap">
+                    <span class="mobile-field-label">Weight</span>
+                    <div class="weight-cell">
+                      <input class="set-input" type="number" inputmode="decimal" step="0.5" data-field="weight" value="${displayWeight}" aria-label="Weight" />
+                      <button class="unit-btn" data-toggle-unit="${s.id}" title="Toggle kg / lb">${unit}</button>
+                    </div>
                   </div>
-                  <div><input class="set-input" type="number" step="1" data-field="reps" value="${s.reps}" aria-label="Reps" /></div>
-                  <div><input class="set-input" type="number" step="0.5" min="0" max="10" data-field="rir" value="${s.rir}" aria-label="RIR" /></div>
-                  <div><input class="set-input" type="number" step="0.5" min="0" data-field="rest_min" value="${s.rest_min}" aria-label="Rest minutes" /></div>
+                  <div class="set-col-reps set-field-wrap">
+                    <span class="mobile-field-label">Reps</span>
+                    <input class="set-input" type="number" inputmode="numeric" step="1" data-field="reps" value="${s.reps}" aria-label="Reps" />
+                  </div>
+                  <div class="set-col-rir set-field-wrap">
+                    <span class="mobile-field-label">RIR</span>
+                    <input class="set-input" type="number" inputmode="decimal" step="0.5" min="0" max="10" data-field="rir" value="${s.rir}" aria-label="RIR" />
+                  </div>
+                  <div class="set-col-rest set-field-wrap">
+                    <span class="mobile-field-label">Rest (m)</span>
+                    <input class="set-input" type="number" inputmode="decimal" step="0.5" min="0" data-field="rest_min" value="${s.rest_min}" aria-label="Rest minutes" />
+                  </div>
                   <div class="set-metrics-inline num">
-                    <span>e1RM: <b>${s.e1rm_kg}</b></span>
-                    <span>${s.total_kcal} kcal</span>
+                    <span>e1RM: <b>${s.e1rm_kg}</b> · ${s.total_kcal} kcal</span>
                     ${s.effective_set ? `<span class="badge badge-optimal">Effective</span>` : `<span class="badge badge-none">Non-eff.</span>`}
                   </div>
                   <div class="set-actions">
@@ -790,6 +808,7 @@ async function renderTrain(container) {
     state.activeSession = await api.getSession(e.target.value);
     renderTrain(container);
   };
+  $("#btnOpenCoachTrain", container).onclick = () => openCoachModal();
   $("#btnNewSession", container).onclick = () => openNewSessionModal();
 
   const persistSessionMeta = async (msg = "Session updated") => {
@@ -1016,10 +1035,70 @@ function openNewSessionModal() {
   };
 }
 
+function openExercisePreviewModal(ex, onAdd) {
+  const meta = getExerciseMeta(ex);
+  openModal(`
+    <div class="modal-header">
+      <h3>${esc(ex.name)}</h3>
+      <button class="icon-btn" id="mClose">✕</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+        <div class="ex-thumb-box lg">${renderExerciseSVG(ex, 96)}</div>
+        <div style="flex:1;min-width:180px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+            <span class="badge ${ex.type === "Compound" ? "badge-info" : "badge-indigo"}">${esc(ex.type)}</span>
+            <span class="badge badge-none">${esc(ex.modality)}</span>
+          </div>
+          <p style="font-size:13.5px;margin-bottom:8px">${esc(meta.cue)}</p>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            ${(ex.muscles || [])
+              .map((m) => `<span class="badge ${m.role === "Primary" ? "badge-optimal" : "badge-none"}">${esc(m.isolated_muscle)} (${m.volume_factor})</span>`)
+              .join("")}
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;background:var(--surface-2);padding:10px;border-radius:10px;font-size:12px">
+        <div><span style="color:var(--text-muted);display:block">ROM</span><strong class="num">${ex.displacement_m} m</strong></div>
+        <div><span style="color:var(--text-muted);display:block">k_BW</span><strong class="num">${ex.k_bodyweight}</strong></div>
+        <div><span style="color:var(--text-muted);display:block">Efficiency</span><strong class="num">${ex.efficiency_eta}</strong></div>
+        <div><span style="color:var(--text-muted);display:block">Eccentric</span><strong class="num">${ex.eccentric_factor}×</strong></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" id="mCancel">Back</button>
+      ${onAdd ? `<button class="btn btn-emerald" id="mAddFromPreview">+ Add to Workout</button>` : ""}
+    </div>
+  `);
+  $("#mClose").onclick = closeModal;
+  $("#mCancel").onclick = closeModal;
+  if (onAdd) {
+    $("#mAddFromPreview").onclick = onAdd;
+  }
+}
+
 function openExercisePickerModal(sessionId) {
   let query = "";
   let group = "All";
   const groups = ["All", "Legs", "Chest", "Back", "Shoulders", "Arms", "Core"];
+
+  const addPickedExercise = async (exId) => {
+    const last = await api.getLastExerciseSets(exId, sessionId);
+    const ref = last?.sets?.find((x) => !x.is_warmup) || last?.sets?.[0];
+    await api.addSet(sessionId, {
+      exercise_id: exId,
+      is_warmup: false,
+      weight_kg: ref ? ref.weight_kg : 20,
+      input_unit: ref ? ref.input_unit : "kg",
+      reps: ref ? ref.reps : 10,
+      rir: ref ? ref.rir : 2,
+      rest_min: ref ? ref.rest_min : 2,
+    });
+    state.activeSession = await api.getSession(sessionId);
+    state.exercises = await api.getExercises();
+    closeModal();
+    renderTrain($("#viewContainer"));
+  };
 
   const renderList = () => {
     const q = query.toLowerCase().trim();
@@ -1027,9 +1106,9 @@ function openExercisePickerModal(sessionId) {
       .filter((ex) => {
         if (group !== "All" && !ex.muscles.some((m) => m.muscle_group === group)) return false;
         if (!q) return true;
+        const meta = getExerciseMeta(ex);
         return (
-          ex.name.toLowerCase().includes(q) ||
-          ex.id.toLowerCase().includes(q) ||
+          meta.searchText.includes(q) ||
           ex.muscles.some((m) => m.isolated_muscle.toLowerCase().includes(q))
         );
       })
@@ -1039,42 +1118,40 @@ function openExercisePickerModal(sessionId) {
     container.innerHTML =
       list
         .slice(0, 60)
-        .map(
-          (ex) => `
-      <button class="picker-item" data-pick-ex="${esc(ex.id)}">
-        <div>
-          <div style="font-weight:650">${esc(ex.name)}</div>
-          <div style="font-size:11.5px;color:var(--text-muted)">
-            ${ex.muscles.map((m) => m.isolated_muscle).join(", ") || "Unmapped"} · ${esc(ex.modality)}
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center">
-          ${ex.sets_logged > 0 ? `<span class="badge badge-optimal">Recent</span>` : ""}
-          <span class="badge ${ex.type === "Compound" ? "badge-info" : "badge-indigo"}">${esc(ex.type)}</span>
-        </div>
-      </button>
-    `
-        )
-        .join("") || `<div class="empty-state"><p>No exercises found.</p></div>`;
+        .map((ex) => {
+          const meta = getExerciseMeta(ex);
+          return `
+            <div class="picker-item-wrap">
+              <button class="picker-item" data-pick-ex="${esc(ex.id)}">
+                <div style="display:flex;gap:10px;align-items:center;min-width:0;flex:1">
+                  <div class="ex-thumb-box">${renderExerciseSVG(ex, 44)}</div>
+                  <div style="min-width:0;flex:1">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span style="font-weight:650">${esc(ex.name)}</span>
+                      ${ex.sets_logged > 0 ? `<span class="badge badge-optimal" style="font-size:10px;padding:1px 6px">Recent</span>` : ""}
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                      ${esc(meta.cue)}
+                    </div>
+                    <div style="font-size:11px;color:var(--text-soft);margin-top:2px">
+                      ${ex.muscles.map((m) => m.isolated_muscle).join(", ") || "Unmapped"} · ${esc(ex.modality)}
+                    </div>
+                  </div>
+                </div>
+              </button>
+              <button type="button" class="picker-info-btn" data-preview-ex="${esc(ex.id)}" title="Preview illustration & muscles">ⓘ</button>
+            </div>
+          `;
+        })
+        .join("") || `<div class="empty-state"><p>No exercises found. Try searching by muscle or equipment.</p></div>`;
 
     $$("[data-pick-ex]", container).forEach((btn) => {
-      btn.onclick = async () => {
-        const exId = btn.dataset.pickEx;
-        const last = await api.getLastExerciseSets(exId, sessionId);
-        const ref = last?.sets?.find((x) => !x.is_warmup) || last?.sets?.[0];
-        await api.addSet(sessionId, {
-          exercise_id: exId,
-          is_warmup: false,
-          weight_kg: ref ? ref.weight_kg : 20,
-          input_unit: ref ? ref.input_unit : "kg",
-          reps: ref ? ref.reps : 10,
-          rir: ref ? ref.rir : 2,
-          rest_min: ref ? ref.rest_min : 2,
-        });
-        state.activeSession = await api.getSession(sessionId);
-        state.exercises = await api.getExercises();
-        closeModal();
-        renderTrain($("#viewContainer"));
+      btn.onclick = () => addPickedExercise(btn.dataset.pickEx);
+    });
+    $$("[data-preview-ex]", container).forEach((btn) => {
+      btn.onclick = () => {
+        const ex = state.exercises.find((x) => x.id === btn.dataset.previewEx);
+        if (ex) openExercisePreviewModal(ex, () => addPickedExercise(ex.id));
       };
     });
   };
@@ -1086,7 +1163,7 @@ function openExercisePickerModal(sessionId) {
     </div>
     <div class="modal-body">
       <div style="display:flex;gap:8px;margin-bottom:10px">
-        <input type="search" id="pickerSearch" placeholder="Search by name or muscle (e.g. Squat, Bench, Biceps)..." style="flex:1" autofocus />
+        <input type="search" id="pickerSearch" placeholder="Search name, muscle, or movement (e.g. Squat, Row, Curl, Press)..." style="flex:1" autofocus />
         <button class="btn btn-secondary btn-sm" id="btnNewExFromPicker">+ New</button>
       </div>
       <div class="pill-group" id="pickerGroups">
@@ -1110,6 +1187,186 @@ function openExercisePickerModal(sessionId) {
   });
   $("#btnNewExFromPicker").onclick = () => openExerciseEditorModal(null, () => openExercisePickerModal(sessionId));
   renderList();
+}
+
+/* ==================== SMART DAILY WORKOUT COACH ==================== */
+async function openCoachModal() {
+  let focus = "auto";
+  let count = 5;
+  let plan = null;
+  let removedIds = new Set();
+
+  const renderCoachBody = async () => {
+    const body = $("#coachBody");
+    body.innerHTML = `<div class="empty-state"><p>Analyzing your last 7 days of volume &amp; recovery...</p></div>`;
+    plan = await api.getRecommendation(focus, count);
+    removedIds = new Set();
+    drawPlan();
+  };
+
+  const drawPlan = () => {
+    const body = $("#coachBody");
+    const activeExs = (plan?.exercises || []).filter((e) => !removedIds.has(e.exercise_id));
+
+    body.innerHTML = `
+      <div class="coach-banner">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+          <strong style="font-size:15px">Recommended: ${esc(plan.recommended_focus)}</strong>
+          <span class="badge badge-optimal">~${plan.estimated_duration_min} min · ${activeExs.reduce((a, b) => a + b.suggested_sets, 0)} sets</span>
+        </div>
+        <p style="font-size:12.5px;color:var(--text-muted)">${esc(plan.reason_summary)}</p>
+        ${
+          plan.projected_impact?.length
+            ? `
+          <div class="coach-impact-row">
+            ${plan.projected_impact
+              .map(
+                (p) =>
+                  `<span class="badge badge-info">${esc(p.isolated_muscle)}: ${p.before_7d} → <b>${p.after_7d}</b></span>`
+              )
+              .join("")}
+          </div>
+        `
+            : ""
+        }
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${
+          activeExs.length === 0
+            ? `<div class="empty-state"><p>No exercises left in plan. Pick another focus or regenerate.</p></div>`
+            : activeExs
+                .map((ex, i) => {
+                  const fullEx = state.exercises.find((x) => x.id === ex.exercise_id) || ex;
+                  return `
+            <div class="coach-ex-card">
+              <div class="ex-thumb-box">${renderExerciseSVG(fullEx, 44)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <strong style="font-size:14px">${i + 1}. ${esc(ex.name)}</strong>
+                  <button class="btn btn-ghost btn-xs" data-drop-rec="${esc(ex.exercise_id)}" title="Remove from plan">✕</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0">
+                  <span class="badge badge-optimal">${ex.suggested_sets} sets × ${esc(ex.rep_range)} reps @ RIR ${ex.suggested_rir}</span>
+                  <span class="badge badge-none">${esc(ex.modality)}</span>
+                  <span class="badge badge-none">Rest ${ex.suggested_rest_min}m</span>
+                </div>
+                <div style="font-size:11.5px;color:var(--text-muted)">${esc(ex.why)}</div>
+                <div style="font-size:11.5px;color:var(--primary);margin-top:3px">💡 ${esc(ex.overload_tip)}</div>
+              </div>
+            </div>
+          `;
+                })
+                .join("")
+        }
+      </div>
+    `;
+
+    $$("[data-drop-rec]", body).forEach((btn) => {
+      btn.onclick = () => {
+        removedIds.add(btn.dataset.dropRec);
+        drawPlan();
+      };
+    });
+  };
+
+  openModal(`
+    <div class="modal-header">
+      <div>
+        <h3>✨ Today's Workout Coach</h3>
+        <div style="font-size:11.5px;color:var(--text-muted)">Built from your last 7 days of fractional volume &amp; recovery</div>
+      </div>
+      <button class="icon-btn" id="mClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin-bottom:12px">
+        <div class="pill-group" id="coachFocusPills">
+          ${[
+            ["auto", "Auto"],
+            ["upper", "Upper"],
+            ["lower", "Lower"],
+            ["push", "Push"],
+            ["pull", "Pull"],
+            ["full", "Full Body"],
+          ]
+            .map(([k, lbl]) => `<button class="pill ${k === focus ? "active" : ""}" data-cf="${k}">${lbl}</button>`)
+            .join("")}
+        </div>
+        <div class="pill-group" id="coachCountPills">
+          ${[4, 5, 6, 7]
+            .map((n) => `<button class="pill ${n === count ? "active" : ""}" data-cc="${n}">${n} ex</button>`)
+            .join("")}
+        </div>
+      </div>
+      <div id="coachBody"></div>
+    </div>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      <button class="btn btn-ghost" id="mCancel">Close</button>
+      ${state.activeSession ? `<button class="btn btn-secondary" id="btnAppendCoach">Add to Current Session</button>` : ""}
+      <button class="btn btn-emerald" id="btnStartCoachSession">Start New Session</button>
+    </div>
+  `);
+
+  $("#mClose").onclick = closeModal;
+  $("#mCancel").onclick = closeModal;
+
+  $$("#coachFocusPills .pill").forEach((b) => {
+    b.onclick = () => {
+      focus = b.dataset.cf;
+      $$("#coachFocusPills .pill").forEach((x) => x.classList.toggle("active", x === b));
+      renderCoachBody();
+    };
+  });
+
+  $$("#coachCountPills .pill").forEach((b) => {
+    b.onclick = () => {
+      count = Number(b.dataset.cc);
+      $$("#coachCountPills .pill").forEach((x) => x.classList.toggle("active", x === b));
+      renderCoachBody();
+    };
+  });
+
+  const applyPlanToSession = async (sessionId) => {
+    const activeExs = (plan?.exercises || []).filter((e) => !removedIds.has(e.exercise_id));
+    for (const ex of activeExs) {
+      await api.addSet(sessionId, {
+        exercise_id: ex.exercise_id,
+        is_warmup: false,
+        weight_kg: ex.suggested_weight_kg,
+        input_unit: ex.input_unit || "kg",
+        reps: ex.suggested_reps,
+        rir: ex.suggested_rir,
+        rest_min: ex.suggested_rest_min,
+      });
+    }
+    state.activeSession = await api.getSession(sessionId);
+    state.sessions = await api.getSessions();
+    state.exercises = await api.getExercises();
+    closeModal();
+    toast("Workout plan loaded — ready to lift!");
+    setView("train");
+  };
+
+  $("#btnStartCoachSession").onclick = async () => {
+    if (!plan) return;
+    const defs = state.meta.defaults || { bodyweight_kg: 70, daily_bmr_kcal: 1750 };
+    const created = await api.createSession({
+      date: fmtDateISO(new Date()),
+      title: plan.recommended_focus,
+      start_time: fmtNowTime(),
+      bodyweight_kg: defs.bodyweight_kg,
+      daily_bmr_kcal: defs.daily_bmr_kcal,
+      notes: `Coach plan (${plan.focus_key})`,
+    });
+    await applyPlanToSession(created.id);
+  };
+
+  $("#btnAppendCoach")?.addEventListener("click", async () => {
+    if (!plan || !state.activeSession) return;
+    await applyPlanToSession(state.activeSession.id);
+  });
+
+  renderCoachBody();
 }
 
 /* ==================== VIEW 3: HISTORY ==================== */
@@ -1196,9 +1453,9 @@ async function renderCatalog(container) {
   const filtered = state.exercises.filter((ex) => {
     if (state.catalogGroup !== "All" && !ex.muscles.some((m) => m.muscle_group === state.catalogGroup)) return false;
     if (!q) return true;
+    const meta = getExerciseMeta(ex);
     return (
-      ex.name.toLowerCase().includes(q) ||
-      ex.id.toLowerCase().includes(q) ||
+      meta.searchText.includes(q) ||
       ex.muscles.some((m) => m.isolated_muscle.toLowerCase().includes(q))
     );
   });
@@ -1239,8 +1496,13 @@ async function renderCatalog(container) {
                 (ex) => `
               <tr>
                 <td>
-                  <strong>${esc(ex.name)}</strong>
-                  <div style="font-size:11px;color:var(--text-soft)">${esc(ex.id)}</div>
+                  <div style="display:flex;gap:10px;align-items:center">
+                    <div class="ex-thumb-box sm" style="cursor:pointer" data-cat-preview="${esc(ex.id)}" title="Preview exercise">${renderExerciseSVG(ex, 34)}</div>
+                    <div>
+                      <strong>${esc(ex.name)}</strong>
+                      <div style="font-size:11px;color:var(--text-muted)">${esc(getExerciseMeta(ex).cue)}</div>
+                    </div>
+                  </div>
                 </td>
                 <td>
                   <span class="badge ${ex.type === "Compound" ? "badge-info" : "badge-indigo"}">${esc(ex.type)}</span>
@@ -1282,6 +1544,12 @@ async function renderCatalog(container) {
     b.onclick = () => {
       const ex = state.exercises.find((x) => x.id === b.dataset.editEx);
       openExerciseEditorModal(ex, () => renderCatalog(container));
+    };
+  });
+  $$("[data-cat-preview]", container).forEach((b) => {
+    b.onclick = () => {
+      const ex = state.exercises.find((x) => x.id === b.dataset.catPreview);
+      if (ex) openExercisePreviewModal(ex, null);
     };
   });
 }
