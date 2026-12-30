@@ -822,9 +822,9 @@ def upsert_exercise(payload: Dict[str, Any]) -> Dict[str, Any]:
     return {}
 
 
-def export_csv() -> str:
+def export_csv(start_date: Optional[str] = None, end_date: Optional[str] = None) -> str:
     with get_conn() as conn:
-        sets = _fetch_enriched_sets(conn)
+        sets = _fetch_enriched_sets(conn, start_date=start_date, end_date=end_date)
     buf = io.StringIO()
     fields = [
         "session_id", "date", "start_time", "end_time", "duration_min", "session_title",
@@ -840,11 +840,24 @@ def export_csv() -> str:
     return buf.getvalue()
 
 
-def export_json() -> Dict[str, Any]:
+def export_json(start_date: Optional[str] = None, end_date: Optional[str] = None) -> Dict[str, Any]:
     with get_conn() as conn:
+        clauses, params = [], []
+        if start_date:
+            clauses.append("date >= ?")
+            params.append(start_date)
+        if end_date:
+            clauses.append("date <= ?")
+            params.append(end_date)
+        where_sql = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+        sessions = [
+            dict(r)
+            for r in conn.execute(f"SELECT * FROM sessions {where_sql} ORDER BY date ASC", params).fetchall()
+        ]
         return {
             "exported_at": datetime.now().isoformat(),
-            "sessions": [dict(r) for r in conn.execute("SELECT * FROM sessions ORDER BY date ASC").fetchall()],
+            "period": {"start_date": start_date, "end_date": end_date},
+            "sessions": sessions,
             "exercises": get_exercises(),
-            "set_logs": _fetch_enriched_sets(conn),
+            "set_logs": _fetch_enriched_sets(conn, start_date=start_date, end_date=end_date),
         }

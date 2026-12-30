@@ -686,8 +686,8 @@ class SupabaseUserStore:
                 return ex
         return {}
 
-    def export_csv(self) -> str:
-        sets = self._fetch_enriched_sets()
+    def export_csv(self, start_date: Optional[str] = None, end_date: Optional[str] = None) -> str:
+        sets = self._fetch_enriched_sets(start_date=start_date, end_date=end_date)
         buf = io.StringIO()
         fields = [
             "session_id", "date", "start_time", "end_time", "duration_min", "session_title",
@@ -702,10 +702,16 @@ class SupabaseUserStore:
             writer.writerow(s)
         return buf.getvalue()
 
-    def export_json(self) -> Dict[str, Any]:
+    def export_json(self, start_date: Optional[str] = None, end_date: Optional[str] = None) -> Dict[str, Any]:
+        s_params: List[Tuple[str, str]] = [("select", "*"), ("order", "date.asc")]
+        if start_date:
+            s_params.append(("date", f"gte.{start_date}"))
+        if end_date:
+            s_params.append(("date", f"lte.{end_date}"))
         return {
             "exported_at": datetime.now().isoformat(),
-            "sessions": self._rest("GET", "sessions", [("select", "*"), ("order", "date.asc")]) or [],
+            "period": {"start_date": start_date, "end_date": end_date},
+            "sessions": self._rest("GET", "sessions", s_params) or [],
             "exercises": self.get_exercises(),
-            "set_logs": self._fetch_enriched_sets(),
+            "set_logs": self._fetch_enriched_sets(start_date=start_date, end_date=end_date),
         }

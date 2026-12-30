@@ -333,12 +333,20 @@ def application(environ: Dict[str, Any], start_response: Callable) -> List[bytes
                 exclude = qs.get("exclude_session", [None])[0]
                 return _respond_json(start_response, store.get_last_exercise_sets(eid, exclude_session_id=exclude), "200 OK", is_https, extra_cookies)
             if path == "/api/export/csv":
-                csv_bytes = store.export_csv().encode("utf-8")
-                hdrs = [("Content-Disposition", 'attachment; filename="training_export.csv"'), *extra_cookies]
+                start = qs.get("start", [None])[0] or None
+                end = qs.get("end", [None])[0] or None
+                suffix = f"_{start or 'start'}_to_{end or 'now'}" if (start or end) else "_all"
+                safe_suffix = "".join(c for c in suffix if c.isalnum() or c in ("_", "-"))
+                csv_bytes = store.export_csv(start_date=start, end_date=end).encode("utf-8")
+                hdrs = [("Content-Disposition", f'attachment; filename="training_export{safe_suffix}.csv"'), *extra_cookies]
                 return _respond(start_response, "200 OK", csv_bytes, "text/csv; charset=utf-8", is_https, hdrs)
             if path == "/api/export/json":
-                json_bytes = json.dumps(store.export_json(), ensure_ascii=False, indent=2).encode("utf-8")
-                hdrs = [("Content-Disposition", 'attachment; filename="training_export.json"'), *extra_cookies]
+                start = qs.get("start", [None])[0] or None
+                end = qs.get("end", [None])[0] or None
+                suffix = f"_{start or 'start'}_to_{end or 'now'}" if (start or end) else "_all"
+                safe_suffix = "".join(c for c in suffix if c.isalnum() or c in ("_", "-"))
+                json_bytes = json.dumps(store.export_json(start_date=start, end_date=end), ensure_ascii=False, indent=2).encode("utf-8")
+                hdrs = [("Content-Disposition", f'attachment; filename="training_export{safe_suffix}.json"'), *extra_cookies]
                 return _respond(start_response, "200 OK", json_bytes, "application/json; charset=utf-8", is_https, hdrs)
 
         # ==================== POST ROUTES ====================

@@ -1369,6 +1369,167 @@ async function openCoachModal() {
   renderCoachBody();
 }
 
+/* ==================== EXPORT MODAL ==================== */
+function openExportModal() {
+  let preset = "7d"; // 7d | 30d | month | all | custom
+  const now = new Date();
+  const todayISO = fmtDateISO(now);
+  const weekAgo = new Date(now);
+  weekAgo.setDate(now.getDate() - 6);
+  let customStart = fmtDateISO(weekAgo);
+  let customEnd = todayISO;
+
+  const resolveRange = () => {
+    const today = new Date();
+    const end = fmtDateISO(today);
+    if (preset === "all") return { start: "", end: "" };
+    if (preset === "7d") {
+      const s = new Date(today);
+      s.setDate(today.getDate() - 6);
+      return { start: fmtDateISO(s), end };
+    }
+    if (preset === "30d") {
+      const s = new Date(today);
+      s.setDate(today.getDate() - 29);
+      return { start: fmtDateISO(s), end };
+    }
+    if (preset === "month") {
+      const s = new Date(today.getFullYear(), today.getMonth(), 1);
+      const e = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      return { start: fmtDateISO(s), end: fmtDateISO(e) };
+    }
+    return { start: customStart, end: customEnd };
+  };
+
+  const buildExportUrl = (format) => {
+    const { start, end } = resolveRange();
+    const q = new URLSearchParams();
+    if (start) q.set("start", start);
+    if (end) q.set("end", end);
+    const qs = q.toString();
+    return `/api/export/${format}${qs ? "?" + qs : ""}`;
+  };
+
+  const renderExportBody = () => {
+    const { start, end } = resolveRange();
+    const matchedSessions = (state.sessions || []).filter((s) => {
+      if (start && s.date < start) return false;
+      if (end && s.date > end) return false;
+      return true;
+    });
+    const totalSets = matchedSessions.reduce((acc, s) => acc + (s.total_sets || 0), 0);
+
+    const rangeLabel =
+      !start && !end
+        ? "All recorded history"
+        : `${formatFriendlyDate(start)} – ${formatFriendlyDate(end)}`;
+
+    $("#exportBody").innerHTML = `
+      <div class="pill-group" id="exportPresetPills" style="margin-bottom:14px">
+        ${[
+          ["7d", "Last 7 Days"],
+          ["30d", "Last 30 Days"],
+          ["month", "This Month"],
+          ["all", "All Time"],
+          ["custom", "Custom Range"],
+        ]
+          .map(([k, lbl]) => `<button type="button" class="pill ${preset === k ? "active" : ""}" data-ep="${k}">${lbl}</button>`)
+          .join("")}
+      </div>
+
+      ${
+        preset === "custom"
+          ? `
+        <div class="grid-2" style="margin-bottom:14px">
+          <div class="field">
+            <label>From</label>
+            <button type="button" class="date-trigger-btn" id="expStartBtn">
+              <span>${esc(formatFriendlyDate(customStart))}</span><span>📅</span>
+            </button>
+          </div>
+          <div class="field">
+            <label>To</label>
+            <button type="button" class="date-trigger-btn" id="expEndBtn">
+              <span>${esc(formatFriendlyDate(customEnd))}</span><span>📅</span>
+            </button>
+          </div>
+        </div>
+      `
+          : ""
+      }
+
+      <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <div style="font-size:11.5px;color:var(--text-muted);font-weight:600;text-transform:uppercase">Selected Period</div>
+          <div style="font-weight:700;font-size:14px;margin-top:2px">${esc(rangeLabel)}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span class="badge ${matchedSessions.length > 0 ? "badge-optimal" : "badge-low"}">
+            ${matchedSessions.length} ${matchedSessions.length === 1 ? "session" : "sessions"}
+          </span>
+          <span class="badge badge-none">${totalSets} sets</span>
+        </div>
+      </div>
+    `;
+
+    $("#btnDownloadCsv").href = buildExportUrl("csv");
+    $("#btnDownloadJson").href = buildExportUrl("json");
+
+    $$("#exportPresetPills .pill").forEach((b) => {
+      b.onclick = () => {
+        preset = b.dataset.ep;
+        renderExportBody();
+      };
+    });
+
+    $("#expStartBtn")?.addEventListener("click", () => {
+      openCalendarModal({
+        value: customStart,
+        highlightedDates: getSessionDates(),
+        title: "Export Start Date",
+        onSelect: (iso) => {
+          customStart = iso;
+          if (customEnd && customStart > customEnd) customEnd = customStart;
+          renderExportBody();
+        },
+      });
+    });
+
+    $("#expEndBtn")?.addEventListener("click", () => {
+      openCalendarModal({
+        value: customEnd,
+        highlightedDates: getSessionDates(),
+        title: "Export End Date",
+        onSelect: (iso) => {
+          customEnd = iso;
+          if (customStart && customEnd < customStart) customStart = customEnd;
+          renderExportBody();
+        },
+      });
+    });
+  };
+
+  openModal(`
+    <div class="modal-header">
+      <div>
+        <h3>Export Training History</h3>
+        <div style="font-size:11.5px;color:var(--text-muted)">Choose a date range and format (CSV or JSON)</div>
+      </div>
+      <button class="icon-btn" id="mClose">✕</button>
+    </div>
+    <div class="modal-body" id="exportBody"></div>
+    <div class="modal-footer" style="flex-wrap:wrap">
+      <button class="btn btn-ghost" id="mCancel">Close</button>
+      <a id="btnDownloadJson" href="/api/export/json" class="btn btn-secondary" download>Download JSON</a>
+      <a id="btnDownloadCsv" href="/api/export/csv" class="btn btn-emerald" download>Download CSV</a>
+    </div>
+  `);
+
+  $("#mClose").onclick = closeModal;
+  $("#mCancel").onclick = closeModal;
+  renderExportBody();
+}
+
 /* ==================== VIEW 3: HISTORY ==================== */
 async function renderHistory(container) {
   state.sessions = await api.getSessions();
@@ -1380,8 +1541,7 @@ async function renderHistory(container) {
         <p class="page-subtitle">Review, edit, or export your logged workouts</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="/api/export/csv" class="btn btn-secondary" download>Export CSV</a>
-        <a href="/api/export/json" class="btn btn-secondary" download>Export JSON</a>
+        <button class="btn btn-secondary" id="histExportBtn">⬇ Export Data</button>
         <button class="btn btn-emerald" id="histNewSession">+ New Session</button>
       </div>
     </div>
@@ -1424,6 +1584,7 @@ async function renderHistory(container) {
     }
   `;
 
+  $("#histExportBtn", container).onclick = () => openExportModal();
   $("#histNewSession", container).onclick = () => openNewSessionModal();
 
   $$("[data-open-sess]", container).forEach((b) => {
@@ -1712,6 +1873,7 @@ async function init() {
   $$(".theme-toggle-btn").forEach((btn) => (btn.onclick = toggleTheme));
   $$("[data-view]").forEach((btn) => (btn.onclick = () => setView(btn.dataset.view)));
   $("#mobileTimerPill").onclick = () => setView("train");
+  $("#btnOpenExportSidebar")?.addEventListener("click", () => openExportModal());
   $("#btnLogoutDesktop").onclick = handleLogout;
   $("#btnLogoutMobile").onclick = handleLogout;
 
